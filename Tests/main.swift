@@ -143,7 +143,13 @@ for mode in [Mode.closed, .home, .tray, .gallery, .vault, .clipboard, .alerts, .
     else { shelf.show(mode) }
     RunLoop.main.run(until: Date().addingTimeInterval(0.4))
     precondition(shelf.mode == mode, "Wrong mode for \(mode)")
-    precondition(shelf.panel.frame.maxY == shelf.screen!.frame.maxY, "Shelf is below menu bar")
+    let handle = mode == .closed ? shelf.panel : shelf.cap
+    precondition(handle.frame.maxY == shelf.screen!.frame.maxY && handle.isVisible)
+    if mode != .closed {
+        precondition(shelf.panel.frame.maxY == handle.frame.minY)
+        precondition(shelf.panel.frame.maxY <= shelf.screen!.visibleFrame.maxY)
+    }
+    precondition(shelf.panel.level > .statusBar, "Menu bar would intercept clicks")
     precondition(shelf.board.bounds.size == shelf.panel.frame.size)
     save(shelf.board, String(describing: mode))
     if mode == .tray {

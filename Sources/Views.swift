@@ -59,6 +59,28 @@ func photo(_ image: NSImage?, in rect: Box, radius: CGFloat, fallback: String = 
 }
 
 final class ShelfPanel: NSPanel {
+    let board = Board()
+
+    convenience init() {
+        self.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                  backing: .buffered, defer: false)
+        board.registerForDraggedTypes([.fileURL])
+        self.contentView = board
+        self.isOpaque = false
+        self.backgroundColor = .clear
+        self.hasShadow = true
+        self.hidesOnDeactivate = false
+        // isFloatingPanel would reset the level to .floating, behind the menu bar.
+        self.level = .statusBar + 1
+        self.acceptsMouseMovedEvents = true
+        self.isMovable = false
+        self.isReleasedWhenClosed = false
+        self.isRestorable = false
+        self.animationBehavior = .none
+        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        self.appearance = NSAppearance(named: .darkAqua)
+    }
+
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }

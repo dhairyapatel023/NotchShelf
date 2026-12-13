@@ -5,9 +5,13 @@ enum Mode {
 }
 
 final class Shelf: NSObject, NSSearchFieldDelegate {
-    let panel = ShelfPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                           backing: .buffered, defer: false)
-    let board = Board()
+    let panel = ShelfPanel()
+    let cap = ShelfPanel()
+    var board: Board { panel.board }
+    var pointerInside: Bool {
+        let point = NSEvent.mouseLocation
+        return panel.frame.contains(point) || (cap.isVisible && cap.frame.contains(point))
+    }
     let vault: Vault
     let clipboard: Clipboard
     let watcher = CaptureWatcher()
@@ -45,20 +49,9 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         self.vault = vault
         super.init()
         board.owner = self
-        board.registerForDraggedTypes([.fileURL])
-        panel.contentView = board
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .statusBar + 1
-        panel.hidesOnDeactivate = false
-        panel.isFloatingPanel = true
-        panel.isMovable = false
-        panel.isReleasedWhenClosed = false
-        panel.isRestorable = false
-        panel.animationBehavior = .none
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.appearance = NSAppearance(named: .darkAqua)
+        cap.board.owner = self
+        cap.board.radius = 0
+        cap.hasShadow = false
         search.delegate = self
         search.placeholderString = "Search clipboard"
         search.focusRingType = .none
@@ -115,6 +108,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         playTimer = nil
         close()
         panel.orderOut(nil)
+        cap.orderOut(nil)
         watcher.watch(nil)
         clipboard.observe(active: false)
         media.active = false
@@ -156,7 +150,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         transition?.cancel()
         if mode == .closed && prefs.bool(forKey: "hover") {
             schedule(0.24) {
-                guard self.mode == .closed, self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+                guard self.mode == .closed, self.pointerInside else { return }
                 self.show(.home)
                 self.firstHover = true
             }
@@ -167,7 +161,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         if mode == .closed { transition?.cancel(); return }
         guard !dragging, !chooserOpen, mode != .clipboard else { return }
         schedule(mode == .preview ? 2.8 : 0.75) {
-            if !self.panel.frame.contains(NSEvent.mouseLocation) && !self.dragging && !self.chooserOpen { self.close() }
+            if !self.pointerInside && !self.dragging && !self.chooserOpen { self.close() }
         }
     }
 
@@ -209,10 +203,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         if mode == .preview { schedule(5) { self.close() } }
         outsideClicks(enabled: mode != .closed)
         guard !suspended, let target = screen ?? NSScreen.main else { return }
-        let size = dimensions(target)
-        let frame = NSRect(x: round(target.frame.midX - size.width / 2), y: target.frame.maxY - size.height,
-                           width: size.width, height: size.height)
-        panel.setFrame(frame, display: false)
+        position(on: target)
         redraw()
         panel.invalidateShadow()
         panel.orderFrontRegardless()
@@ -229,8 +220,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
                 guard let self, !self.chooserOpen else { return }
                 // A Finder drag starts outside the Tray. Dismiss only on release outside it.
                 if event.type == .leftMouseDown && self.mode == .tray { return }
-                if event.type == .leftMouseUp &&
-                    (self.mode != .tray || self.panel.frame.contains(NSEvent.mouseLocation)) { return }
+                if event.type == .leftMouseUp && (self.mode != .tray || self.pointerInside) { return }
                 self.close()
             }
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
@@ -246,19 +236,25 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         }
     }
 
-    func dimensions(_ target: NSScreen) -> NSSize {
-        let safe = ceil(target.safeAreaInsets.top)
-        var camera: CGFloat = 0
-        if let left = target.auxiliaryTopLeftArea, let right = target.auxiliaryTopRightArea {
-            camera = ceil(right.minX - left.maxX)
+    // Keep just the narrow handle in the menu bar. Separate windows let clicks
+    // outside it reach the foreground app's menus even while the shelf is open.
+    private func position(on screen: NSScreen) {
+        let top = screen.frame.maxY
+        let menu = max(30, screen.safeAreaInsets.top, top - screen.visibleFrame.maxY)
+        let left = screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX
+        let right = screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX
+        let width = max(132, ceil(right - left) + 96)
+        func frame(_ w: CGFloat, _ h: CGFloat, below offset: CGFloat = 0) -> NSRect {
+            NSRect(x: round(screen.frame.midX - w / 2), y: top - offset - h, width: w, height: h)
         }
-        switch mode {
-        case .closed:
-            return NSSize(width: max(262, camera + 84) + 16, height: max(35, safe + 3))
-        case .preview:
-            return NSSize(width: max(382, camera + 190) + 16, height: max(69, safe + 39))
-        default:
-            return NSSize(width: max(600, camera + 326) + 16, height: max(145, safe + 108))
+        if mode == .closed {
+            cap.orderOut(nil)
+            panel.setFrame(frame(width, menu + 5), display: false)
+        } else {
+            cap.setFrame(frame(width, menu), display: false)
+            cap.orderFrontRegardless()
+            let body = mode == .preview ? frame(398, 69, below: menu) : frame(616, 145, below: menu)
+            panel.setFrame(body, display: false)
         }
     }
 
@@ -271,8 +267,9 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         board.layerDraw = nil
         board.toolTip = nil
         board.radius = mode == .closed ? 12 : (mode == .preview ? 15 : 21)
+        closedView(mode == .closed ? board : cap.board)
         switch mode {
-        case .closed: closedView()
+        case .closed: break
         case .preview: previewView()
         default:
             header()
@@ -348,7 +345,7 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
         dragging = value
         if !value {
             if redrawAfterDrag { redrawAfterDrag = false; redraw() }
-            if !panel.frame.contains(NSEvent.mouseLocation) { close() }
+            if !pointerInside { close() }
         }
     }
 

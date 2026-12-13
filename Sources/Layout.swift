@@ -59,7 +59,9 @@ extension Shelf {
         icon("slider.horizontal.3", "Settings", Box(x: end - 21, y: 3, width: 28, height: 28), settings)
     }
 
-    func closedView() {
+    func closedView(_ board: Board) {
+        board.needsDisplay = true
+        let chevron = mode == .closed ? "chevron.down" : "chevron.up"
         let track = media.current
         let dot = unread
         let w = board.bounds.width
@@ -72,7 +74,7 @@ extension Shelf {
                 symbol(track.playing ? "pause.fill" : "play.fill", right, 10, peach)
             } else {
                 symbol("square.3.layers.3d", left, 13)
-                symbol("chevron.down", right, 10, muted)
+                symbol(chevron, right, 10, muted)
             }
             if dot { rounded(Box(x: w - 16, y: 6, width: 5, height: 5), 2.5, blue) }
         }
