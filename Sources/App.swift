@@ -38,8 +38,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         shelf.suspend()
+        shelf.vault.afterPendingWrites { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
         shelf.clipboard.clear()
         if let hotkey { UnregisterEventHotKey(hotkey) }
     }

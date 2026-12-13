@@ -86,6 +86,13 @@ final class Vault {
         }
     }
 
+    func afterPendingWrites(_ completion: @escaping () -> Void) {
+        queue.async {
+            RunLoop.main.perform(inModes: [.default, .modalPanel], block: completion)
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+    }
+
     private func save(_ next: [VaultItem]) throws {
         try JSONEncoder().encode(next).write(to: index, options: .atomic)
         stored = next

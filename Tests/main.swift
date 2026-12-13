@@ -64,6 +64,12 @@ vault.load()
 vault.add([a, b], copy: false)
 vault.add([a, b], copy: false)
 vault.add([a, b], copy: true)
+var saved = false
+vault.afterPendingWrites {
+    let index = try! Data(contentsOf: base.appendingPathComponent("Vault.json"))
+    saved = try! JSONDecoder().decode([VaultItem].self, from: index).count == 4
+}
+spin(until: { saved }, "Finish pending Vault writes before quitting")
 spin(until: { callbacks == 4 }, "Vault insertion")
 precondition(vault.items.count == 4 && error == nil)
 let copy = vault.items.first!
