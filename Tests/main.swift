@@ -56,6 +56,16 @@ spin(until: { fresh?.url.lastPathComponent == b.lastPathComponent }, "New file e
 watcher.watch(nil)
 print("PASS initial scan, atomic screenshot arrival, bounded thumbnail")
 
+let thumbnails = Thumbnails()
+var firstImage: NSImage?
+thumbnails.fetch(a) { firstImage = $0 }
+spin(until: { firstImage != nil }, "Initial Vault thumbnail")
+try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -120)], ofItemAtPath: a.path)
+var updated: NSImage?
+thumbnails.fetch(a) { updated = $0 }
+spin(until: { updated != nil }, "Updated Vault thumbnail")
+precondition(updated !== firstImage)
+
 let vault = Vault(root: base, session: session)
 var callbacks = 0
 var error: Error?

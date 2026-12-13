@@ -31,8 +31,19 @@ final class Thumbnails {
         return NSImage(cgImage: cg, size: .zero)
     }
 
-    func fetch(_ file: URL, date: Date?, completion: @escaping (NSImage?) -> Void) {
-        let key = file.path + String(date?.timeIntervalSince1970 ?? 0)
+    func fetch(_ file: URL, completion: @escaping (NSImage?) -> Void) {
+        queue.async {
+            let path = file.resolvingSymlinksInPath().path
+            let modified = try? fm.attributesOfItem(atPath: path)[.modificationDate] as? Date
+            DispatchQueue.main.async {
+                guard let modified else { completion(nil); return }
+                self.fetch(file, date: modified, completion: completion)
+            }
+        }
+    }
+
+    func fetch(_ file: URL, date: Date, completion: @escaping (NSImage?) -> Void) {
+        let key = "\(file.path):\(date.timeIntervalSince1970)"
         if let image = cache.object(forKey: key as NSString) { completion(image); return }
         if waiting[key] != nil {
             waiting[key]?.append(completion)

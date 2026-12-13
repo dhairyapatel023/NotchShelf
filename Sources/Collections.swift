@@ -52,7 +52,7 @@ extension Shelf {
         }
         view.files = selected ? vault.items.filter { selection.contains($0.id) }.map(vault.url) : [file]
         if UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true {
-            thumbnails.fetch(file, date: nil) { [weak view] in view?.image = $0 }
+            thumbnails.fetch(file) { [weak view] in view?.image = $0 }
         }
         view.context = { [unowned self] in
             let menu = NSMenu()
