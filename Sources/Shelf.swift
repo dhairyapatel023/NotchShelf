@@ -225,8 +225,13 @@ final class Shelf: NSObject, NSSearchFieldDelegate {
     private func outsideClicks(enabled: Bool) {
         if enabled && globalMonitor == nil {
             let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-                if self?.chooserOpen == false { self?.close() }
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask.union(.leftMouseUp)) { [weak self] event in
+                guard let self, !self.chooserOpen else { return }
+                // A Finder drag starts outside the Tray. Dismiss only on release outside it.
+                if event.type == .leftMouseDown && self.mode == .tray { return }
+                if event.type == .leftMouseUp &&
+                    (self.mode != .tray || self.panel.frame.contains(NSEvent.mouseLocation)) { return }
+                self.close()
             }
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
                 if let self, let window = event.window, window != self.panel, !self.chooserOpen,

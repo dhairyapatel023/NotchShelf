@@ -188,7 +188,9 @@ final class Board: FlipView {
     }
     override func mouseDown(with event: NSEvent) { owner?.backgroundClick() }
     override func mouseEntered(with event: NSEvent) { owner?.entered() }
-    override func mouseExited(with event: NSEvent) { owner?.exited() }
+    override func mouseExited(with event: NSEvent) {
+        if owner?.mode != .tray { owner?.exited() }
+    }
     override func rightMouseDown(with event: NSEvent) {
         let menu = NSMenu()
         owner?.populate(menu)
